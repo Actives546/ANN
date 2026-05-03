@@ -12,6 +12,17 @@ import os
 
 os.makedirs('models', exist_ok=True)
 
+FEATURE_RANGES = {
+    'battery': (2000, 7000),
+    'ram': (2, 16),
+    'storage': (16, 1024),
+    'camera': (8, 108),
+    'screen_size': (5.0, 7.0),
+    'cores': (4, 12),
+    'weight': (130, 250),
+    'years_old': (0, 4)
+}
+
 def generate_mock_data(n_samples=10000, random_state=42):
     np.random.seed(random_state)
     
@@ -24,20 +35,34 @@ def generate_mock_data(n_samples=10000, random_state=42):
     weight = np.random.uniform(130, 250, n_samples)
     years_old = np.random.randint(0, 5, n_samples)
     
-    price_score = (
-        (battery - 2000) / 5000 * 15 +
-        (ram - 2) / 14 * 20 +
-        (np.log2(storage / 16)) / 6 * 15 +
-        (camera - 8) / 100 * 10 +
-        (screen_size - 5.0) / 2.0 * 10 +
-        (cores - 4) / 8 * 10 +
-        (250 - weight) / 120 * 5 +
-        (4 - years_old) / 4 * 15 +
-        np.random.normal(0, 5, n_samples)
+    base_price = 500
+    price = (
+        base_price +
+        (battery - 2000) / 5000 * 1500 +
+        (ram - 2) / 14 * 3000 +
+        (np.log2(storage / 16)) / 6 * 1500 +
+        (camera - 8) / 100 * 800 +
+        (screen_size - 5.0) / 2.0 * 500 +
+        (cores - 4) / 8 * 600 +
+        (250 - weight) / 120 * 200 +
+        (4 - years_old) / 4 * 2000 +
+        np.random.normal(0, 300, n_samples)
     )
     
-    price_bins = np.percentile(price_score, [25, 50, 75])
-    price_range = np.digitize(price_score, price_bins)
+    price = np.maximum(price, 500)
+    price = np.minimum(price, 8000)
+    
+    def get_price_range(p):
+        if p < 1000:
+            return 0
+        elif p < 2500:
+            return 1
+        elif p < 4500:
+            return 2
+        else:
+            return 3
+    
+    price_range = np.array([get_price_range(p) for p in price])
     
     data = pd.DataFrame({
         'battery': battery,
@@ -48,7 +73,8 @@ def generate_mock_data(n_samples=10000, random_state=42):
         'cores': cores,
         'weight': weight,
         'years_old': years_old,
-        'price_range': price_range
+        'price_range': price_range,
+        'actual_price': price
     })
     
     return data
@@ -128,7 +154,14 @@ def main():
         'y_pred_classes': y_pred_classes,
         'accuracy': accuracy,
         'confusion_matrix': cm,
-        'feature_names': X.columns.tolist()
+        'feature_names': X.columns.tolist(),
+        'feature_ranges': FEATURE_RANGES,
+        'training_history': {
+            'accuracy': history.history['accuracy'],
+            'val_accuracy': history.history['val_accuracy'],
+            'loss': history.history['loss'],
+            'val_loss': history.history['val_loss']
+        }
     }, 'models/evaluation_data.pkl')
     
     print("\n所有文件已保存到 models/ 目录下。")
